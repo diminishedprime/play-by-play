@@ -109,6 +109,13 @@ impl<'a> Log<'a> {
         self.file(&[Digits::from(pid).as_str(), "live"])
     }
 
+    /// Holds the exit code of the live program under the `run` with `pid`,
+    /// written once it has exited, which tells its follower to close.
+    #[must_use]
+    pub fn exit_path(&self, pid: u32) -> PathBuf {
+        self.file(&[Digits::from(pid).as_str(), "exit"])
+    }
+
     /// Holds only what the follower of the live program under the `run` with
     /// `pid` records, so every change in it is the follower's.
     #[must_use]

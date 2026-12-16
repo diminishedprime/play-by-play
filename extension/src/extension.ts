@@ -33,7 +33,6 @@ export async function activate(
           shellPath: "play-by-play",
           shellArgs: ["follow", String(claimed.pid)],
           cwd: folder.uri.fsPath,
-          location: { parentTerminal: viewer },
           isTransient: true,
         })
         .show(true);

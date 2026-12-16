@@ -76,7 +76,7 @@ test("the start command goes away when the extension's subscriptions are dispose
   ]);
 });
 
-test("opens a follower beside the viewer whenever a command claims it", async () => {
+test("opens a follower in its own tab whenever a command claims it", async () => {
   await using workspace = await temporaryWorkspace();
   const first = "print 'a one' | pbp-test downloads";
   const second = "print 'b two' | pbp-test downloads";
@@ -90,7 +90,6 @@ test("opens a follower beside the viewer whenever a command claims it", async ()
       shellPath: "play-by-play",
       shellArgs: ["follow", firstPid],
       cwd: workspace.path,
-      location: { parentTerminal: extension.vscode.window.terminal(0) },
       isTransient: true,
     });
   });
@@ -102,7 +101,6 @@ test("opens a follower beside the viewer whenever a command claims it", async ()
       shellPath: "play-by-play",
       shellArgs: ["follow", secondPid],
       cwd: workspace.path,
-      location: { parentTerminal: extension.vscode.window.terminal(0) },
       isTransient: true,
     });
   });

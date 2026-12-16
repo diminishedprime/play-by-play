@@ -1,3 +1,17 @@
+## 1.0.0-alpha.33 (2026-12-16)
+
+### ⚠ BREAKING CHANGES
+
+- give each follower its own tab, closing as its program's exit says
+
+### Features
+
+- give each follower its own tab, closing as its program's exit says
+
+### Bug Fixes
+
+- push releases to GitHub by URL, not a remote only some clones have
+
 ## 1.0.0-alpha.32 (2026-12-16)
 
 ### Features

@@ -3,28 +3,35 @@
 
 use std::fmt::Display;
 use std::fs::{self, File};
-use std::io::{self, Seek, SeekFrom, Write};
+use std::io::{self, ErrorKind, Seek, SeekFrom, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::{self, Command};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use bat::assets::HighlightingAssets;
 use memchr::memmem;
 use memmap2::Mmap;
 use notify::{Config, Event, KqueueWatcher, RecursiveMode, Watcher};
 use play_by_play::log::Log;
+use play_by_play::proto;
+use prost::Message as _;
 use rustix::termios;
 use terminal_colorsaurus::QueryOptions;
-use tokio::runtime;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc::{self, UnboundedReceiver};
+use tokio::{runtime, time};
 use tokio_stream::wrappers::SignalStream;
 use tokio_stream::{Stream, StreamExt};
 
+use crate::claim::Close;
 use crate::error::AppResult;
 use crate::log::CLEAR;
+
+const CLEAR_LINE: &str = "\x1b[2K";
+const SECOND: Duration = Duration::from_secs(1);
 
 /// Follows `log` until interrupted, showing what's added to it from now on.
 ///
@@ -41,29 +48,37 @@ pub fn watch(log: &Log) -> AppResult {
 }
 
 /// Follows the live view of the program under the `run` with `pid`, waiting for
-/// it when the program hasn't claimed the viewer yet.
+/// it when the program hasn't claimed the viewer yet, and closing as the
+/// program's exit says once it has exited.
 ///
 /// # Errors
 ///
-/// When the program's view can't be read.
+/// When the program's view or exit can't be read.
 pub fn follow(log: &Log, pid: u32) -> AppResult {
     File::options()
         .create(true)
         .append(true)
         .open(log.live_path(pid))?;
+    let exit = Exit {
+        path: log.exit_path(pid),
+    };
     runtime::Builder::new_current_thread()
         .enable_io()
+        .enable_time()
         .build()?
-        .block_on(Tail::from(log.live_path(pid)).follow(Size {
-            columns: Recorded {
-                path: log.follower_columns_path(pid),
-                temporary: log.follower_columns_temporary_path(pid),
+        .block_on(Tail::from(log.live_path(pid)).follow(
+            exit,
+            Size {
+                columns: Recorded {
+                    path: log.follower_columns_path(pid),
+                    temporary: log.follower_columns_temporary_path(pid),
+                },
+                rows: Recorded {
+                    path: log.follower_rows_path(pid),
+                    temporary: log.follower_rows_temporary_path(pid),
+                },
             },
-            rows: Recorded {
-                path: log.follower_rows_path(pid),
-                temporary: log.follower_rows_temporary_path(pid),
-            },
-        }))
+        ))
 }
 
 /// Becomes tmux, attached to the workspace's session, which is started running
@@ -93,7 +108,7 @@ impl From<PathBuf> for Tail {
 }
 
 impl Tail {
-    async fn follow(mut self, size: Size) -> AppResult {
+    async fn follow(mut self, exit: Exit, size: Size) -> AppResult {
         let resizes = Wake::resizes()?;
         let hangups = Wake::hangups()?;
         size.record()?;
@@ -101,14 +116,18 @@ impl Tail {
         let mut stdout = io::stdout();
         self.print(&mut stdout)?;
         let mut wakes = changes.merge(resizes).merge(hangups);
-        while let Some(wake) = wakes.next().await {
-            match wake {
-                Wake::Change => self.print(&mut stdout)?,
-                Wake::Resize => size.record()?,
-                Wake::HangUp => break,
+        let mut close = exit.close()?;
+        while !matches!(close, Some(Close::After(_))) {
+            match wakes.next().await {
+                Some(Wake::Change) => self.print(&mut stdout)?,
+                Some(Wake::Resize) => size.record()?,
+                Some(Wake::HangUp) | None => return Ok(()),
+            }
+            if close.is_none() {
+                close = exit.close()?;
             }
         }
-        Ok(())
+        Exit::count_down(close, &mut stdout).await
     }
 
     fn print(&mut self, out: &mut impl Write) -> AppResult {
@@ -116,6 +135,33 @@ impl Tail {
         file.seek(SeekFrom::Start(self.from))?;
         self.from += io::copy(&mut file, out)?;
         out.flush()?;
+        Ok(())
+    }
+}
+
+struct Exit {
+    path: PathBuf,
+}
+
+impl Exit {
+    fn close(&self) -> AppResult<Option<Close>> {
+        match fs::read(&self.path) {
+            Ok(exited) => Ok(Some(proto::Exited::decode(exited.as_slice())?.close.into())),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    async fn count_down(close: Option<Close>, out: &mut impl Write) -> AppResult {
+        let Some(Close::After(after)) = close else {
+            return Ok(());
+        };
+        let seconds = after.as_secs() + u64::from(after.subsec_nanos() > 0);
+        for left in (1..=seconds).rev() {
+            write!(out, "\r{CLEAR_LINE}closing in {left}s")?;
+            out.flush()?;
+            time::sleep(SECOND).await;
+        }
         Ok(())
     }
 }

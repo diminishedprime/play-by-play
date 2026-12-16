@@ -1260,7 +1260,10 @@ async fn shows_a_programs_rows_to_its_follower() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&["a one"]).await;
+    world
+        .follower()
+        .sees(&["a one", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1282,7 +1285,10 @@ async fn redraws_a_programs_rows_in_place_for_its_follower() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&["a one", "b two"]).await;
+    world
+        .follower()
+        .sees(&["a one", "b two", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1304,7 +1310,10 @@ async fn draws_a_programs_rows_in_the_order_it_gives_them() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&["a one", "b two", "c three"]).await;
+    world
+        .follower()
+        .sees(&["a one", "b two", "c three", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1326,7 +1335,10 @@ async fn clears_a_row_its_program_drops_from_its_followers_view() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&["b two"]).await;
+    world
+        .follower()
+        .sees(&["b two", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1349,7 +1361,10 @@ async fn shortens_a_downloads_name_so_its_progress_fits_the_viewers_width() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&["repo 50%"]).await;
+    world
+        .follower()
+        .sees(&["repo 50%", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1376,7 +1391,11 @@ async fn cuts_a_programs_rows_to_the_viewers_width() {
     world.follow(pid);
     world
         .follower()
-        .sees(&[" 0123456789012345678901234567890123456789012345678901234567890123456789012345"])
+        .sees(&[
+            " 0123456789012345678901234567890123456789012345678901234567890123456789012345",
+            "exit: 0",
+            "closing in 3s",
+        ])
         .await;
     world.close().await;
 }
@@ -1400,7 +1419,10 @@ async fn cuts_wide_characters_by_the_columns_they_take() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&[" 表表表"]).await;
+    world
+        .follower()
+        .sees(&[" 表表表", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 
@@ -1423,7 +1445,10 @@ async fn cuts_colored_rows_by_the_columns_they_show() {
         .expect("the command printed run's pid");
 
     world.follow(pid);
-    world.follower().sees(&[" 012345"]).await;
+    world
+        .follower()
+        .sees(&[" 012345", "exit: 0", "closing in 3s"])
+        .await;
     world.close().await;
 }
 

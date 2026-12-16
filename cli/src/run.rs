@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::Path;
 use std::process::{ExitCode, Stdio};
+use std::time::Duration;
 
 use play_by_play::log::Log;
 use play_by_play::{Color, env};
@@ -13,7 +14,7 @@ use tokio::process::{Child, Command};
 use tokio::runtime;
 use tokio::sync::Notify;
 
-use crate::claim::Claim;
+use crate::claim::{Claim, Close};
 use crate::error::{AppError, AppResult};
 use crate::log::{ColorWheel, Painted, Screen};
 use crate::note::{Header, Title};
@@ -48,6 +49,8 @@ pub fn unwrap() -> AppResult {
     io::stdout().write_all(command.as_bytes())?;
     Ok(())
 }
+
+const CLOSE: Close = Close::After(Duration::from_secs(3));
 
 struct Prompt<'a> {
     command: &'a str,
@@ -116,23 +119,28 @@ struct Tee;
 
 impl Tee {
     async fn run(mut shell: Command, prompt: &Prompt<'_>) -> AppResult<u8> {
-        let claim = Claim::open(prompt.workspace, prompt.dir, prompt.command)?;
+        let mut claim = Claim::open(prompt.workspace, prompt.dir, prompt.command, CLOSE)?;
         if let Some(claim) = &claim {
             shell.env(env::SOCKET, claim.path());
         }
         let mut child = Tee::spawn(shell)?;
         let copied = Notify::new();
         let serving = async {
-            match claim {
+            match &mut claim {
                 Some(claim) => claim.serve(&copied).await,
                 None => Ok(()),
             }
         };
         tokio::try_join!(Tee::copy(&mut child, &prompt.log, &copied), serving)?;
-        let status = child.wait().await?;
-        Ok(status
+        let code = child
+            .wait()
+            .await?
             .code()
-            .map_or(u8::MAX, |code| u8::try_from(code).unwrap_or(u8::MAX)))
+            .map_or(u8::MAX, |code| u8::try_from(code).unwrap_or(u8::MAX));
+        if let Some(claim) = claim {
+            claim.end(code)?;
+        }
+        Ok(code)
     }
 
     fn spawn(mut shell: Command) -> AppResult<Child> {

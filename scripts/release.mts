@@ -99,8 +99,8 @@ async function commitAndPush(work: string, version: string, tag: string) {
   await git("push", "--quiet", "origin", "release", tag);
 }
 
-async function publishToGithub(tag: string, notes: string, prerelease: boolean) {
-  await git("push", "--quiet", "github", "release:main", tag);
+async function publishToGithub(github: string, tag: string, notes: string, prerelease: boolean) {
+  await git("push", "--quiet", `${github}.git`, "release:main", tag);
   const flags = prerelease ? ["--prerelease"] : [];
   return gh("release", "create", tag, ...GH_REPO_FLAGS, "--title", tag, "--notes", notes, ...flags);
 }
@@ -204,7 +204,7 @@ export async function publish(_pluginConfig: unknown, { nextRelease, branch }: P
   await git("-C", worktree.path, "read-tree", "-u", "--reset", branch.name);
   await rewriteForGithub(worktree.path, gitea, github);
   await commitAndPush(worktree.path, version, tag);
-  const url = await publishToGithub(tag, notes, branch.prerelease !== undefined);
+  const url = await publishToGithub(github, tag, notes, branch.prerelease !== undefined);
   await syncLabMirror(tag);
   return { name: tag, url };
 }
