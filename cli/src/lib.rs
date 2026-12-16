@@ -2,6 +2,7 @@
 //! follows them.
 
 pub mod channel;
+pub mod claim;
 pub mod cmd;
 pub mod doctor;
 pub mod drawn;

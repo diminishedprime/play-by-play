@@ -2,10 +2,10 @@
 //! to `pbp -c '<command>'`.
 
 use std::fmt::{self, Formatter};
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::Path;
-use std::process::{self, ExitCode, Stdio};
+use std::process::{ExitCode, Stdio};
 
 use play_by_play::log::Log;
 use play_by_play::{Color, env};
@@ -13,13 +13,11 @@ use tokio::process::{Child, Command};
 use tokio::runtime;
 use tokio::sync::Notify;
 
-use crate::channel::Channel;
+use crate::claim::Claim;
 use crate::error::{AppError, AppResult};
-use crate::extension::Extension;
 use crate::log::{ColorWheel, Painted, Screen};
 use crate::note::{Header, Title};
 use crate::router::Router;
-use crate::viewer::Viewer;
 
 /// Runs `command` in zsh, writing to `log`, and routes its output to Claude and
 /// the viewer. Exits with the command's own code.
@@ -56,7 +54,6 @@ struct Prompt<'a> {
     workspace: &'a Log<'a>,
     dir: &'a Path,
     color: Color,
-    viewer: Option<Viewer>,
     log: File,
 }
 
@@ -67,12 +64,11 @@ impl<'a> Prompt<'a> {
             workspace,
             dir,
             color: ColorWheel::turn(workspace)?,
-            viewer: Viewer::watching(workspace)?,
             log: workspace.append()?,
         })
     }
 
-    fn run(mut self) -> AppResult<u8> {
+    fn run(self) -> AppResult<u8> {
         self.header(&mut &self.log, self.color, &Screen::UNBOUNDED)?;
         let mut shell = Command::new("zsh");
         shell
@@ -83,7 +79,7 @@ impl<'a> Prompt<'a> {
         let code = runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
-            .block_on(Tee::run(shell, &mut self))?;
+            .block_on(Tee::run(shell, &self))?;
         self.footer(code)?;
         Ok(code)
     }
@@ -119,14 +115,10 @@ impl Title for Prompt<'_> {
 struct Tee;
 
 impl Tee {
-    async fn run(mut shell: Command, prompt: &mut Prompt<'_>) -> AppResult<u8> {
-        let claim = prompt
-            .viewer
-            .take()
-            .map(|viewer| Claim::open(prompt, viewer))
-            .transpose()?;
+    async fn run(mut shell: Command, prompt: &Prompt<'_>) -> AppResult<u8> {
+        let claim = Claim::open(prompt.workspace, prompt.dir, prompt.command)?;
         if let Some(claim) = &claim {
-            shell.env(env::SOCKET, claim.channel.path());
+            shell.env(env::SOCKET, claim.path());
         }
         let mut child = Tee::spawn(shell)?;
         let copied = Notify::new();
@@ -159,67 +151,5 @@ impl Tee {
         )?;
         copied.notify_one();
         Ok(())
-    }
-}
-
-struct Claim<'a> {
-    channel: Channel,
-    viewer: Viewer,
-    workspace: &'a Log<'a>,
-    command: &'a str,
-    live: Option<File>,
-}
-
-impl<'a> Claim<'a> {
-    fn open(prompt: &Prompt<'a>, viewer: Viewer) -> AppResult<Claim<'a>> {
-        Ok(Claim {
-            channel: Channel::open(prompt.dir)?,
-            viewer,
-            workspace: prompt.workspace,
-            command: prompt.command,
-            live: None,
-        })
-    }
-
-    async fn serve(mut self, copied: &Notify) -> AppResult {
-        loop {
-            tokio::select! {
-                biased;
-                accepted = self.channel.accept() => accepted?,
-                () = copied.notified() => return Ok(()),
-            }
-            self.serve_program().await?;
-        }
-    }
-
-    async fn serve_program(&mut self) -> AppResult {
-        let pid = process::id();
-        let columns = self.workspace.follower_columns_path(pid);
-        let rows = self.workspace.follower_rows_path(pid);
-        self.channel
-            .send_size(self.viewer.columns(), self.viewer.rows(), &columns, &rows)
-            .await?;
-        if self.live.is_none() {
-            self.live = Some(self.claim_viewer().await?);
-        }
-        let Claim {
-            channel,
-            workspace,
-            live: Some(live),
-            ..
-        } = self
-        else {
-            return Ok(());
-        };
-        channel
-            .serve(live, &workspace.follower_dir(pid), &columns, &rows)
-            .await
-    }
-
-    async fn claim_viewer(&self) -> AppResult<File> {
-        let pid = process::id();
-        Extension::tell_claimed(&self.workspace.extension_socket_path(), self.command).await?;
-        fs::create_dir_all(self.workspace.follower_dir(pid))?;
-        Ok(File::create(self.workspace.live_path(pid))?)
     }
 }

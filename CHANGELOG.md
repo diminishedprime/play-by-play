@@ -1,3 +1,14 @@
+## 1.0.0-alpha.32 (2026-12-16)
+
+### Features
+
+- let programs claim the viewer themselves
+- split install and uninstall into tools and plugin recipes
+
+### Bug Fixes
+
+- include the lab's play-by-play mirror before releasing
+
 ## 1.0.0-alpha.31 (2026-11-14)
 
 ### Features
