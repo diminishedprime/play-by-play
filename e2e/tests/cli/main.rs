@@ -1196,6 +1196,26 @@ async fn reflows_a_programs_text_to_its_followers_width() {
 }
 
 #[tokio::test]
+async fn hangs_a_programs_wrapped_text_after_its_head() {
+    let mut world = World::new();
+
+    world.installs("pbp-test");
+    world.viewer_width_becomes(Viewer::COLUMNS).await;
+    let running = world.claude().starts(
+        r#"print -r -- "$PPID" > pid.tmp && mv pid.tmp pid && { print 'a: queued behind three other downloads today'; read -r } | pbp-test downloads"#,
+    );
+    let pid = world.workspace_file("pid").await;
+
+    world.follow(pid.trim());
+    world
+        .follower()
+        .sees(&["a: queued behind three other downloads", "  today"])
+        .await;
+    running.finishes().await.succeeds();
+    world.close().await;
+}
+
+#[tokio::test]
 async fn recuts_a_programs_rows_when_its_follower_opens() {
     let mut world = World::new();
     let row = "0123456789".repeat(10);

@@ -1,3 +1,9 @@
+## 1.0.0-alpha.35 (2026-12-16)
+
+### Features
+
+- hang wrapped text after a head, and record the viewer's width once it follows the log
+
 ## 1.0.0-alpha.34 (2026-12-16)
 
 ### Bug Fixes

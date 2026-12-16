@@ -22,9 +22,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Program {
-    /// Shows its downloads live. Its network is stdin: each `file progress`
-    /// line is a download's progress, and a line of just `file` finishes it.
-    /// A progress of `old->new` shows the diff between the two.
+    /// Shows its downloads live.
     Downloads {
         /// Reads all of stdin before rendering a single time, never listening
         /// for the viewer's width.

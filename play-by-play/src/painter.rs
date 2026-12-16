@@ -16,6 +16,7 @@ pub struct Painter<'a, W> {
     written: Marker,
     plain: bool,
     indent: usize,
+    hang: Option<usize>,
     fresh: bool,
     columns: usize,
     column: usize,
@@ -141,6 +142,7 @@ impl<'a, W: fmt::Write> From<&'a mut W> for Painter<'a, W> {
             written: Marker::default(),
             plain: false,
             indent: 0,
+            hang: None,
             fresh: true,
             columns: usize::MAX,
             column: 0,
@@ -265,7 +267,7 @@ impl<W: fmt::Write> Painter<'_, W> {
             return Ok(());
         }
         let width: usize = word.iter().map(|(_, piece)| piece.width()).sum();
-        let start = 2 * self.indent;
+        let start = self.margin();
         let column = if self.fresh { start } else { self.column };
         self.marker = Marker::default();
         if *spaces > 0 && column > start && column + *spaces + width > self.columns {
@@ -289,6 +291,25 @@ impl<W: fmt::Write> Painter<'_, W> {
             }
         }
         Ok(())
+    }
+
+    /// Writes what `head` paints, then reflows what `body` paints as
+    /// [`Painter::reflowed`] does, starting each line it wraps onto at the
+    /// column `head` ended on.
+    ///
+    /// # Errors
+    ///
+    /// When `head`, `body` or the underlying writer fails.
+    pub fn hanging(
+        &mut self,
+        head: impl FnOnce(&mut Self) -> fmt::Result,
+        body: impl FnOnce(&mut Self) -> fmt::Result,
+    ) -> fmt::Result {
+        head(self)?;
+        let outer = self.hang.replace(self.column);
+        let reflowed = self.reflowed(body);
+        self.hang = outer;
+        reflowed
     }
 
     /// Writes formatted `args` as [`Painter::write_str`] does, so `write!`
@@ -506,13 +527,18 @@ impl<W: fmt::Write> Painter<'_, W> {
     }
 
     fn write_indent(&mut self) -> fmt::Result {
-        if self.fresh && self.indent > 0 {
+        let margin = self.margin();
+        if self.fresh && margin > 0 {
             self.switch_to(Marker::default())?;
-            write!(self.out, "{:width$}", "", width = 2 * self.indent)?;
+            write!(self.out, "{:margin$}", "")?;
             self.fresh = false;
-            self.column = 2 * self.indent;
+            self.column = margin;
         }
         Ok(())
+    }
+
+    fn margin(&self) -> usize {
+        self.hang.unwrap_or(2 * self.indent)
     }
 
     fn switch(&mut self) -> fmt::Result {

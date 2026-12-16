@@ -19,6 +19,12 @@ impl Live for Download {
                 out.diff(&format!("{before}\n"), &format!("{after}\n"))
             });
         }
+        if self.file.ends_with(':') {
+            return out.hanging(
+                |out| write!(out, "{}", self.file),
+                |out| write!(out, " {}", self.progress),
+            );
+        }
         if self.progress.contains(' ') {
             return out.reflowed(|out| write!(out, "{} {}", self.file, self.progress));
         }

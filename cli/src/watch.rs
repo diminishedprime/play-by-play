@@ -229,8 +229,6 @@ impl Follower {
     async fn follow(mut self, file: &File) -> AppResult {
         let resizes = Wake::resizes()?;
         let hangups = Wake::hangups()?;
-        self.size.record()?;
-        self.record_theme();
         let changes = Wake::changes(&self.tail.path);
         self.tail.from = Follower::last_screen(file)?;
         let mut stdout = io::stdout();
@@ -239,6 +237,8 @@ impl Follower {
             writeln!(stdout, "Claude's commands show up here as they run.")?;
         }
         self.tail.print(&mut stdout)?;
+        self.size.record()?;
+        self.record_theme();
         let mut wakes = changes.merge(resizes).merge(hangups);
         while let Some(wake) = wakes.next().await {
             match wake {
