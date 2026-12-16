@@ -14,7 +14,7 @@ use std::time::Duration;
 use bat::assets::HighlightingAssets;
 use memchr::memmem;
 use memmap2::Mmap;
-use notify::{Config, Event, KqueueWatcher, RecursiveMode, Watcher};
+use notify::{Config, Event, RecursiveMode, Watcher};
 use play_by_play::log::Log;
 use play_by_play::proto;
 use prost::Message as _;
@@ -26,6 +26,7 @@ use tokio::{runtime, time};
 use tokio_stream::wrappers::SignalStream;
 use tokio_stream::{Stream, StreamExt};
 
+use crate::FileWatcher;
 use crate::claim::Close;
 use crate::error::AppResult;
 use crate::log::CLEAR;
@@ -294,7 +295,7 @@ enum Wake {
 impl Wake {
     fn changes(path: &Path) -> Changes {
         let (sender, events) = mpsc::unbounded_channel();
-        let mut watcher = KqueueWatcher::new(
+        let mut watcher = FileWatcher::new(
             move |change| {
                 let _ = sender.send(change);
             },
@@ -320,7 +321,7 @@ impl Wake {
 }
 
 struct Changes {
-    _watcher: KqueueWatcher,
+    _watcher: FileWatcher,
     events: UnboundedReceiver<notify::Result<Event>>,
 }
 

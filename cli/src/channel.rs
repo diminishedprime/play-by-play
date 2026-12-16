@@ -9,7 +9,7 @@ use std::pin::pin;
 use std::process;
 
 use bytes::{Bytes, BytesMut};
-use notify::{Config, KqueueWatcher, RecursiveMode, Watcher};
+use notify::{Config, RecursiveMode, Watcher};
 use play_by_play::proto;
 use prost::Message as _;
 use tokio::io::AsyncWriteExt;
@@ -19,6 +19,7 @@ use tokio::sync::mpsc;
 use tokio_stream::StreamExt as _;
 use tokio_util::codec::{Encoder as _, FramedRead, LengthDelimitedCodec};
 
+use crate::FileWatcher;
 use crate::drawn::Drawn;
 use crate::error::{AppError, AppResult};
 
@@ -144,7 +145,7 @@ impl Channel {
         });
         let sending = async {
             let (sender, mut changes) = mpsc::unbounded_channel();
-            let mut watcher = KqueueWatcher::new(
+            let mut watcher = FileWatcher::new(
                 move |change| {
                     let _ = sender.send(change);
                 },

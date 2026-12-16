@@ -19,7 +19,7 @@ comrak = { version = "0.59.0", default-features = false }
 console = { version = "0.16.6", default-features = false, features = ["std", "ansi-parsing", "unicode-width"] }
 memchr = "2.8.3"
 memmap2 = "0.9.12"
-notify = { version = "8.2.1", features = ["macos_kqueue"] }
+notify = "8.2.1"
 play-by-play = { path = "../play-by-play" }
 prost = "0.14.4"
 prost-types = "0.14.4"
@@ -32,6 +32,9 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync"] }
 tokio-stream = { version = "0.1.19", features = ["signal"] }
 tokio-util = { version = "0.7.20", default-features = false, features = ["codec"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+notify = { version = "8.2.1", features = ["macos_kqueue"] }
 
 [lints]
 workspace = true

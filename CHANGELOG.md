@@ -1,3 +1,9 @@
+## 1.0.0-alpha.34 (2026-12-16)
+
+### Bug Fixes
+
+- build the CLI crate on platforms without kqueue
+
 ## 1.0.0-alpha.33 (2026-12-16)
 
 ### ⚠ BREAKING CHANGES

@@ -29,6 +29,11 @@ use crate::cmd::Action::{
     Doctor, Follow, HookSessionStart, NoteHeader, NoteResult, Run, Unwrap, Watch, WatchInTmux,
 };
 use crate::cmd::Cli;
+
+#[cfg(target_os = "macos")]
+pub(crate) type FileWatcher = notify::KqueueWatcher;
+#[cfg(not(target_os = "macos"))]
+pub(crate) type FileWatcher = notify::RecommendedWatcher;
 use crate::error::AppResult;
 
 /// For `-c`, the exit code is the wrapped command's own, so Claude sees whether
